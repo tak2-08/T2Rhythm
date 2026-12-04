@@ -1,5 +1,7 @@
 What changed in this version
 
+• Version 1332 quality update: stability fixes for playback, library, streaming and settings details (the GitHub pull request lists every change).
+• Build pipeline: CI now produces installable test-signed APKs on work branches, and nightly builds fall back to test signing instead of failing when release signing secrets are unavailable.
 • Restored the original module signing key. Install the base APK update from 1328 or temporary 1330 while retaining the library and settings.
 • Published as a stable GitHub release so the in-app update check can discover this version.
 

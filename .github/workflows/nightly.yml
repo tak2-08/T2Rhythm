@@ -209,12 +209,29 @@ jobs:
             --form-string "parse_mode=HTML" \
             --form-string "disable_web_page_preview=true"
 
+      - name: Detect release signing inputs
+        id: signing
+        if: steps.check_version.outputs.should_run == 'true'
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_PROPERTIES: ${{ secrets.SIGNING_PROPERTIES }}
+          RUNTIME_MODULE_SIGNING_KEY: ${{ secrets.RUNTIME_MODULE_SIGNING_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE" ] && [ -n "$SIGNING_PROPERTIES" ] && [ -n "$RUNTIME_MODULE_SIGNING_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "test_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "test_only=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets are missing. Building test-signed nightly APKs; they cannot update installs signed with the original certificate."
+          fi
+
       - name: Build with Gradle (GitHub and F-Droid release variants)
         if: steps.check_version.outputs.should_run == 'true'
         env:
           APPLE_MUSIC_FALLBACK_TOKEN: ${{ secrets.APPLE_MUSIC_FALLBACK_TOKEN }}
         run: |
-          ./gradlew :app:assembleGithubRelease :app:assembleGithubDebug :app:assembleFdroidRelease -PrequireReleaseSigning=true -PruntimeTestOnly=false \
+          ./gradlew :app:assembleGithubRelease :app:assembleGithubDebug :app:assembleFdroidRelease -PrequireReleaseSigning=${{ steps.signing.outputs.available }} -PruntimeTestOnly=${{ steps.signing.outputs.test_only }} \
             -PversionCodeOverride=${{ steps.version_info.outputs.code }} \
             -PversionNameOverride="${{ steps.version_info.outputs.name }}" \
             -PreleaseDateOverride=$(date +%Y-%m-%d) \
@@ -222,7 +239,7 @@ jobs:
             --stacktrace
 
       - name: Export signed native nightly updates
-        if: steps.check_version.outputs.should_run == 'true'
+        if: steps.check_version.outputs.should_run == 'true' && steps.signing.outputs.available == 'true'
         run: >-
           python3 scripts/export_runtime_release.py
           --distribution build/runtime-distribution/githubRelease
