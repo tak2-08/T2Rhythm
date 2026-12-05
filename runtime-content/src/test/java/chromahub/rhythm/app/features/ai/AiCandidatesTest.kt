@@ -22,4 +22,14 @@ class AiCandidatesTest {
         assertEquals(AiProtocol.MAX_TRACKS, selected.size)
         assertEquals((99_880 until 100_000).toSet(), selected.toSet())
     }
+
+    @Test fun koreanParticlesAndRequestWordsDoNotHideTheMusicAskedFor() {
+        val selected = AiCandidates.select(sequenceOf("밤편지 아이유 Palette", "노래방 히트곡 모음", "봄날 BTS", "기타 곡"),
+            "아이유랑 비슷한 봄 노래 추천해줘", text = { it }, favorite = { false }, id = { it })
+        assertEquals(setOf("밤편지 아이유 Palette", "봄날 BTS"), selected.take(2).toSet())
+        assertEquals(setOf("아이유랑", "아이유"), AiCandidates.terms("아이유랑")[0])
+        assertTrue(AiCandidates.terms("노래 추천해줘 please").isEmpty())
+        assertEquals(listOf(setOf("봄")), AiCandidates.terms("봄 a"))
+        assertEquals(listOf(setOf("가을")), AiCandidates.terms("가을"))
+    }
 }

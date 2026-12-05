@@ -172,8 +172,22 @@ object AdaptiveRecommendation {
         )
     }
 
+    private val creditJoiners =
+        Regex("(?i)\\s+(?:x|×|feat\\.?|ft\\.?|featuring|with)\\s+|\\s*[,;&/·，、＆()\\[\\]]\\s*")
+
+    /** Every credited performer of "A & B (feat. C)" counts toward repetition, not only the full string. */
+    fun creditedArtists(artist: String?): Set<String> {
+        val text = java.text.Normalizer.normalize(artist.orEmpty(), java.text.Normalizer.Form.NFKC)
+        return text.split(creditJoiners)
+            .map { it.trim().lowercase(java.util.Locale.ROOT) }
+            .filter { it.isNotBlank() && it !in setOf("unknown", "unknown artist", "<unknown>", "알 수 없음") }
+            .toSet()
+    }
+
     /**
      * Penalize similar picks throughout the whole mix, while reserving a small exploration lane.
+     * A performer who appeared in the previous pick is penalized more, so the same voice rarely plays
+     * twice in a row even when that artist dominates the scores.
      */
     fun diversify(
         scores: List<RecommendationScore>,
@@ -184,8 +198,11 @@ object AdaptiveRecommendation {
         val artistCounts = mutableMapOf<String, Int>()
         val genreCounts = mutableMapOf<String, Int>()
         val catalog = candidates.associateBy { it.key }
+        val credits = HashMap<String, Set<String>>()
+        fun creditsOf(key: String) = credits.getOrPut(key) { creditedArtists(catalog[key]?.artist) }
         val remaining = scores.toMutableList()
         val selected = mutableListOf<RecommendationScore>()
+        var previous = emptySet<String>()
         while (remaining.isNotEmpty() && selected.size < count) {
             val explore =
                 exploration > 0 &&
@@ -198,19 +215,19 @@ object AdaptiveRecommendation {
                 pool.maxWithOrNull(
                     compareBy<RecommendationScore> { score ->
                             val c = catalog[score.key]
+                            val performers = creditsOf(score.key)
                             score.score -
-                                .12 *
-                                    (artistCounts[c?.artist?.lowercase(java.util.Locale.ROOT)]
-                                        ?: 0) -
+                                .12 * (performers.maxOfOrNull { artistCounts[it] ?: 0 } ?: 0) -
+                                (if (performers.any { it in previous }) .2 else 0.0) -
                                 .04 * (genreCounts[normalizeGenre(c?.genre)] ?: 0)
                         }
                         .thenByDescending { it.key }
                 ) ?: break
             selected += if (explore) next.copy(reasons = next.reasons + "exploration") else next
+            previous = creditsOf(next.key)
+            previous.forEach { artistCounts[it] = (artistCounts[it] ?: 0) + 1 }
             catalog[next.key]?.let { c ->
-                val artist = c.artist.lowercase(java.util.Locale.ROOT)
                 val genre = normalizeGenre(c.genre)
-                artistCounts[artist] = (artistCounts[artist] ?: 0) + 1
                 genreCounts[genre] = (genreCounts[genre] ?: 0) + 1
             }
             remaining.remove(next)
