@@ -8,4 +8,7 @@ What changed in this version
 • Separate download loading, failure and retry states; skip corrupt album records without blocking the full list.
 • Keep loaded streaming tracks on paging errors and retry the affected server.
 • Improve multiword/Korean settings search and Korean artist/update labels.
+• Korean catalog matching recognizes the same recording across guest/producer credits, &/x/feat. artist joiners and - Single/- EP album suffixes; Inst., Live and Remix stay distinct.
+• Personal mixes count featured and duet performers and avoid the same performer back to back; home shows recommendation reasons as chips.
+• AI requests strip Korean particles and request words when choosing local candidates.
 • Retain the original module trust restored in 1331 and the existing APK signing identity.

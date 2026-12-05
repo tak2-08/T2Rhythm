@@ -58,6 +58,8 @@ for index in "${!classes[@]}"; do
         -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true \
         --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g --console=plain || result=$?
     evidence="app/build/outputs/experience-regression/${class_name##*.}"
+    # Repeated passes (search keyboard gate) reuse the class name; stale results would double the count.
+    rm -rf "$evidence"
     mkdir -p "$evidence"
     cp -R app/build/outputs/androidTest-results/connected "$evidence/results"
     cp -R app/build/reports/androidTests/connected "$evidence/reports"
