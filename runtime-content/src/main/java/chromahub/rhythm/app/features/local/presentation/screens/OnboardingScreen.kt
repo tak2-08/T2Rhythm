@@ -1187,6 +1187,55 @@ fun EnhancedWelcomeContent(
                 )
             }
 
+            // Reinstalling? Restore straight from a backup file or folder before any setup step.
+            val backupActions = chromahub.rhythm.app.shared.presentation.screens.settings.rememberBackupRestoreActions()
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = 100.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (backupActions.busy) {
+                    Text(
+                        text = backupActions.progress ?: stringResource(R.string.full_backup_reading),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                    )
+                } else {
+                    TextButton(
+                        onClick = {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                            backupActions.restoreFile()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("settings_backup_restore"),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.full_backup_welcome_restore),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                            backupActions.restoreFolder()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+                    ) {
+                        Text(
+                            text = stringResource(R.string.full_backup_restore_folder),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
             // Bottom row of three pill-shaped actions
             Row(
                 modifier = Modifier
@@ -2032,28 +2081,16 @@ fun EnhancedBackupRestoreContent(
         }
     }
 
+    val sharedBackup = chromahub.rhythm.app.shared.presentation.screens.settings.rememberBackupRestoreActions(
+        beforeBackup = { musicViewModel.ensurePlaylistsSaved().join() }
+    )
     fun launchCreateBackup() {
-        if (isBusy) return
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
-            putExtra(
-                Intent.EXTRA_TITLE,
-                "rhythm_backup_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())}.json"
-            )
-        }
-        backupLocationLauncher.launch(intent)
+        if (isLibraryRefreshing) {
+            Toast.makeText(context, context.getString(R.string.onboarding_cannot_backup_scanning), Toast.LENGTH_LONG).show()
+        } else sharedBackup.createBackup()
     }
-
-    fun launchRestoreFile() {
-        if (isBusy) return
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "*/*"))
-        }
-        restoreFileLauncher.launch(intent)
-    }
+    fun launchRestoreFile() = sharedBackup.restoreFile()
+    fun restoreFromFolder() = sharedBackup.restoreFolder()
 
     if (isTablet) {
         // Tablet layout: Left side - icon, title, description, tips, action buttons; Right side - toggles and cards
@@ -2157,16 +2194,16 @@ fun EnhancedBackupRestoreContent(
             ) {
                 BackupRestoreSettingsSection(
                     autoBackupEnabled = autoBackupEnabled,
-                    isCreatingBackup = isCreatingBackup,
-                    isRestoringFromClipboard = isRestoringFromClipboard,
-                    isRestoringFromFile = isRestoringFromFile,
-                    isBusy = isBusy,
+                    isCreatingBackup = sharedBackup.busy,
+                    isRestoringFromClipboard = false,
+                    isRestoringFromFile = false,
+                    isBusy = sharedBackup.busy,
                     backupStatusMessage = backupStatusMessage,
                     backupStatusIsError = backupStatusIsError,
                     showRestartHint = showRestartHint,
                     onAutoBackupChange = { appSettings.setAutoBackupEnabled(it) },
                     onCreateBackup = { launchCreateBackup() },
-                    onRestoreFromClipboard = { restoreFromClipboard() },
+                    onRestoreFromClipboard = { restoreFromFolder() },
                     onRestoreFromFile = { launchRestoreFile() },
                     onRestartApp = { restartApp() },
                     context = context,
@@ -2224,16 +2261,16 @@ fun EnhancedBackupRestoreContent(
             ) {
                 BackupRestoreSettingsSection(
                     autoBackupEnabled = autoBackupEnabled,
-                    isCreatingBackup = isCreatingBackup,
-                    isRestoringFromClipboard = isRestoringFromClipboard,
-                    isRestoringFromFile = isRestoringFromFile,
-                    isBusy = isBusy,
+                    isCreatingBackup = sharedBackup.busy,
+                    isRestoringFromClipboard = false,
+                    isRestoringFromFile = false,
+                    isBusy = sharedBackup.busy,
                     backupStatusMessage = backupStatusMessage,
                     backupStatusIsError = backupStatusIsError,
                     showRestartHint = showRestartHint,
                     onAutoBackupChange = { appSettings.setAutoBackupEnabled(it) },
                     onCreateBackup = { launchCreateBackup() },
-                    onRestoreFromClipboard = { restoreFromClipboard() },
+                    onRestoreFromClipboard = { restoreFromFolder() },
                     onRestoreFromFile = { launchRestoreFile() },
                     onRestartApp = { restartApp() },
                     context = context,
@@ -2307,8 +2344,8 @@ private fun BackupRestoreSettingsSection(
         items = listOf(
             Material3SettingsItem(
                 icon = MaterialSymbolIcon("save", filled = true),
-                title = { Text(context.getString(R.string.settings_create_backup)) },
-                description = { Text(context.getString(R.string.settings_create_backup_desc)) },
+                title = { Text(context.getString(R.string.full_backup_create)) },
+                description = { Text(context.getString(R.string.full_backup_create_desc)) },
                 trailingContent = if (isCreatingBackup) {
                     {
                         androidx.compose.material3.CircularProgressIndicator(
@@ -2359,9 +2396,9 @@ private fun BackupRestoreSettingsSection(
     Material3SettingsGroup(
         items = listOf(
             Material3SettingsItem(
-                icon = RhythmIcons.ContentCopy,
-                title = { Text(context.getString(R.string.settings_restore_clipboard)) },
-                description = { Text(context.getString(R.string.settings_restore_clipboard_desc)) },
+                icon = RhythmIcons.Folder,
+                title = { Text(context.getString(R.string.full_backup_restore_folder)) },
+                description = { Text(context.getString(R.string.full_backup_restore_folder_desc)) },
                 trailingContent = if (isRestoringFromClipboard) {
                     {
                         androidx.compose.material3.CircularProgressIndicator(
@@ -2389,8 +2426,8 @@ private fun BackupRestoreSettingsSection(
             ),
             Material3SettingsItem(
                 icon = RhythmIcons.FolderOpen,
-                title = { Text(context.getString(R.string.settings_restore_file)) },
-                description = { Text(context.getString(R.string.settings_restore_file_desc)) },
+                title = { Text(context.getString(R.string.full_backup_restore)) },
+                description = { Text(context.getString(R.string.full_backup_restore_desc)) },
                 trailingContent = if (isRestoringFromFile) {
                     {
                         androidx.compose.material3.CircularProgressIndicator(

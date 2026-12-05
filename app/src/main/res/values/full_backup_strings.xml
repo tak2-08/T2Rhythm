@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="full_backup_summary">One backup file keeps everything: settings, playlists, favorites, listening history and stats, lyrics, artwork and your music archive.</string>
+    <string name="full_backup_create">Back up now</string>
+    <string name="full_backup_create_desc">Save everything as one backup file wherever you choose</string>
+    <string name="full_backup_restore">Restore from backup file</string>
+    <string name="full_backup_restore_desc">Choose a .t2backup file. Older JSON backups also work.</string>
+    <string name="full_backup_restore_folder">Restore from backup folder</string>
+    <string name="full_backup_restore_folder_desc">Uses the newest backup in the folder, including folders made by older versions</string>
+    <string name="full_backup_auto">Automatic backup</string>
+    <string name="full_backup_auto_desc">Every week, writes a full backup file to the backup folder and keeps the newest two</string>
+    <string name="full_backup_folder">Backup folder</string>
+    <string name="full_backup_folder_default">Documents/RhythmBackups/T2Rhythm</string>
+    <string name="full_backup_last">Last backup: %1$s</string>
+    <string name="full_backup_never">No backup yet</string>
+    <string name="full_backup_working">Backing up… %1$d / %2$d files</string>
+    <string name="full_backup_reading">Checking backup file…</string>
+    <string name="full_backup_done">Backup saved (%1$s)</string>
+    <string name="full_backup_failed">Backup failed: %1$s</string>
+    <string name="full_backup_confirm_title">Restore this backup?</string>
+    <string name="full_backup_confirm_message">Backup from %1$s · version %2$s · %3$s\n\nThe app\'s current data will be replaced by this backup and the app will restart. AI keys and streaming pairings are never stored in backups; enter them again afterwards.</string>
+    <string name="full_backup_confirm">Restore and restart</string>
+    <string name="full_backup_invalid">This file is not a T2Rhythm backup, or it is damaged. Nothing was changed.</string>
+    <string name="full_backup_newer">This backup was made by a newer version (%1$s). Update the app first.</string>
+    <string name="full_backup_legacy_done">The older backup was restored. Restart the app to finish.</string>
+    <string name="full_backup_folder_empty">No backup was found in this folder.</string>
+    <string name="full_backup_restart">Restart</string>
+    <string name="full_backup_welcome_restore">Restore from a backup</string>
+    <string name="full_backup_restored_toast">Backup restored. Allow music access to finish.</string>
+</resources>

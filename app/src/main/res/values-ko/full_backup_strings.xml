@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="full_backup_summary">백업 파일 하나에 설정·플레이리스트·즐겨찾기·청취 기록과 통계·가사·아트워크·음악 보관함까지 모두 담깁니다.</string>
+    <string name="full_backup_create">지금 백업하기</string>
+    <string name="full_backup_create_desc">모든 데이터를 원하는 위치에 백업 파일 하나로 저장</string>
+    <string name="full_backup_restore">백업 파일에서 복원</string>
+    <string name="full_backup_restore_desc">.t2backup 파일을 선택합니다. 이전 JSON 백업도 됩니다.</string>
+    <string name="full_backup_restore_folder">백업 폴더에서 복원</string>
+    <string name="full_backup_restore_folder_desc">폴더 안의 가장 최근 백업을 사용합니다. 이전 버전의 백업 폴더도 됩니다.</string>
+    <string name="full_backup_auto">자동 백업</string>
+    <string name="full_backup_auto_desc">매주 백업 폴더에 전체 백업 파일을 만들고 최근 2개를 보관합니다</string>
+    <string name="full_backup_folder">백업 폴더</string>
+    <string name="full_backup_folder_default">Documents/RhythmBackups/T2Rhythm</string>
+    <string name="full_backup_last">마지막 백업: %1$s</string>
+    <string name="full_backup_never">아직 백업이 없습니다</string>
+    <string name="full_backup_working">백업 중… %1$d / %2$d개 파일</string>
+    <string name="full_backup_reading">백업 파일 확인 중…</string>
+    <string name="full_backup_done">백업 완료 (%1$s)</string>
+    <string name="full_backup_failed">백업 실패: %1$s</string>
+    <string name="full_backup_confirm_title">이 백업으로 복원할까요?</string>
+    <string name="full_backup_confirm_message">%1$s 백업 · 버전 %2$s · %3$s\n\n현재 앱 데이터가 이 백업으로 바뀌고 앱이 다시 시작됩니다. AI 키와 스트리밍 연결 정보는 보안상 백업하지 않으니 복원 후 다시 입력해 주세요.</string>
+    <string name="full_backup_confirm">복원 후 다시 시작</string>
+    <string name="full_backup_invalid">T2Rhythm 백업 파일이 아니거나 손상되었습니다. 아무것도 바뀌지 않았습니다.</string>
+    <string name="full_backup_newer">더 새 버전(%1$s)에서 만든 백업입니다. 앱을 먼저 업데이트해 주세요.</string>
+    <string name="full_backup_legacy_done">이전 형식 백업을 복원했습니다. 앱을 다시 시작하면 끝납니다.</string>
+    <string name="full_backup_folder_empty">이 폴더에서 백업을 찾지 못했습니다.</string>
+    <string name="full_backup_restart">다시 시작</string>
+    <string name="full_backup_welcome_restore">백업에서 복원하기</string>
+    <string name="full_backup_restored_toast">백업을 복원했습니다. 음악 접근 권한만 허용하면 끝납니다.</string>
+</resources>

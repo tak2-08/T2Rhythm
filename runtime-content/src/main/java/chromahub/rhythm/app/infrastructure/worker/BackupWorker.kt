@@ -55,17 +55,12 @@ class BackupWorker(
                 return@withContext Result.success()
             }
 
-            // Create backup JSON
-            val backupJson = appSettings.createBackup()
-            
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val directory = File(applicationContext.filesDir, "music_metadata/settings").apply { mkdirs() }
-            val file = File(directory, "auto_backup_$timestamp.json")
-            chromahub.rhythm.app.features.local.data.metadata.PersonalArchive.atomicWrite(file, backupJson.toByteArray())
-            val archive = chromahub.rhythm.app.features.local.data.metadata.PersonalArchive(applicationContext)
-            archive.sync()
-            appSettings.setLastBackupTimestamp(System.currentTimeMillis())
-            appSettings.setBackupLocation(archive.tree ?: "Documents/RhythmBackups/T2Rhythm/music_metadata/settings/${file.name}")
+            // One complete backup file (settings, playlists, favorites, history, stats and the
+            // personal music catalog) goes to the backup folder; the newest two are kept.
+            val location = chromahub.rhythm.app.core.domain.backup.FullBackup.writeAutomatic(applicationContext)
+            appSettings.setBackupLocation(location)
+            // The folder mirror of personal metadata keeps running independently.
+            runCatching { chromahub.rhythm.app.features.local.data.metadata.PersonalArchive(applicationContext).sync() }
             // Personal metadata and listening journals are never subject to the legacy 30-day cleanup.
 
             Log.d(TAG, "Automatic backup completed successfully")

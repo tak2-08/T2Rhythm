@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components
 
+import chromahub.rhythm.app.R
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -192,6 +193,20 @@ fun PermissionHandler(
         )
     }
 
+    // After a backup restore, settings are already in place: ask only for permissions, then finish.
+    val restoredFromBackup = remember { chromahub.rhythm.app.core.domain.backup.FullBackup.wasJustRestored(context) }
+    LaunchedEffect(currentOnboardingStep) {
+        if (!restoredFromBackup) return@LaunchedEffect
+        when (currentOnboardingStep) {
+            OnboardingStep.WELCOME -> {
+                android.widget.Toast.makeText(context, context.getString(R.string.full_backup_restored_toast), android.widget.Toast.LENGTH_LONG).show()
+                currentOnboardingStep = OnboardingStep.PERMISSIONS
+            }
+            OnboardingStep.COMPLETE -> chromahub.rhythm.app.core.domain.backup.FullBackup.clearRestoredMarker(context)
+            else -> Unit
+        }
+    }
+
     fun completeOnboardingNow() {
         tourWasReset = false // Clear reset flag before completing so the remember lambda sees false
         appSettings.setOnboardingCompleted(true)
@@ -215,6 +230,12 @@ fun PermissionHandler(
 
         if (hasStoragePermissions) {
             permissionScreenState = PermissionScreenState.PermissionsGranted
+            if (restoredFromBackup && !onboardingCompleted && currentOnboardingStep == OnboardingStep.PERMISSIONS) {
+                chromahub.rhythm.app.core.domain.backup.FullBackup.clearRestoredMarker(context)
+                completeOnboardingNow()
+                onSetIsLoading(false)
+                return
+            }
             if (onboardingCompleted) {
                 currentOnboardingStep = OnboardingStep.COMPLETE
                 onSetIsInitializingApp(true) // Start app initialization

@@ -11,4 +11,6 @@ What changed in this version
 • Korean catalog matching recognizes the same recording across guest/producer credits, &/x/feat. artist joiners and - Single/- EP album suffixes; Inst., Live and Remix stay distinct.
 • Personal mixes count featured and duet performers and avoid the same performer back to back; home shows recommendation reasons as chips.
 • AI requests strip Korean particles and request words when choosing local candidates.
-• 1332 is signed with a new key. Installs of 1331 or older cannot update in place: back up to a file in Settings → Backup & restore, uninstall, install the new APK and restore.
+• Backups are now one file. Settings, playlists, favorites, listening history and stats, lyrics, artwork and the music archive all go into a single verified .t2backup file; automatic backups write the same file to the backup folder and keep the newest two.
+• A fresh install offers "Restore from a backup" on the very first screen. After restoring, only the music access permission is asked; no setup tour. Older JSON backups and backup folders still restore.
+• 1332 is signed with a new key. Installs of 1331 or older cannot update in place: back up in the old app, uninstall, install the new APK and restore from the first screen.
