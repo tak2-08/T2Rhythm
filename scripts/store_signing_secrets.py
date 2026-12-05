@@ -13,8 +13,9 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-APK_CERTIFICATE = 'c55ec7843dd8190f2ce249ddc1562c616647c50c317930076e2e98bf7e304c18'
 ROOT = Path(__file__).resolve().parents[1]
+# The current base certificate is pinned once, in runtime-contract/base-cert-sha256.txt.
+APK_CERTIFICATE = (ROOT / 'runtime-contract/base-cert-sha256.txt').read_text().strip()
 
 
 def main():

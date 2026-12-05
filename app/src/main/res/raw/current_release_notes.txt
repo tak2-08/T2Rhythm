@@ -11,4 +11,4 @@ What changed in this version
 • Korean catalog matching recognizes the same recording across guest/producer credits, &/x/feat. artist joiners and - Single/- EP album suffixes; Inst., Live and Remix stay distinct.
 • Personal mixes count featured and duet performers and avoid the same performer back to back; home shows recommendation reasons as chips.
 • AI requests strip Korean particles and request words when choosing local candidates.
-• Retain the original module trust restored in 1331 and the existing APK signing identity.
+• 1332 is signed with a new key. Installs of 1331 or older cannot update in place: back up to a file in Settings → Backup & restore, uninstall, install the new APK and restore.
