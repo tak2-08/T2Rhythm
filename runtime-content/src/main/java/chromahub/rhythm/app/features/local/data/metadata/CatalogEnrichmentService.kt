@@ -155,12 +155,12 @@ class CatalogEnrichmentService private constructor(private val context: Context)
                         else CatalogIdentity.titleMatches(name, doc[CatalogField.TRACK_TITLE].orEmpty()) &&
                         !artist.isNullOrBlank() && CatalogIdentity.artistMatches(artist, doc[CatalogField.TRACK_ARTISTS].orEmpty())) &&
                         (!preferences.options.value.strictDuration || CatalogIdentity.durationMatches(durationMs, doc[CatalogField.TRACK_DURATION_MS]?.toLongOrNull(), preferences.options.value.durationTolerancePercent))
-                    EntityKind.ALBUM -> CatalogIdentity.titleMatches(name, doc[CatalogField.ALBUM_TITLE].orEmpty()) &&
+                    EntityKind.ALBUM -> CatalogIdentity.albumTitleMatches(name, doc[CatalogField.ALBUM_TITLE].orEmpty()) &&
                         !artist.isNullOrBlank() && CatalogIdentity.artistMatches(artist, doc[CatalogField.ALBUM_ARTISTS].orEmpty())
-                    EntityKind.ARTIST -> CatalogIdentity.artistMatches(name, doc[CatalogField.ARTIST_NAME].orEmpty())
+                    EntityKind.ARTIST -> CatalogIdentity.artistNameMatches(name, doc[CatalogField.ARTIST_NAME].orEmpty())
                 } }
                 val preferred = if (documents.size > 1 && !CatalogIdentity.missing(album)) documents.filter {
-                    CatalogIdentity.titleMatches(album.orEmpty(), it[CatalogField.TRACK_ALBUM_TITLE].orEmpty())
+                    CatalogIdentity.albumTitleMatches(album.orEmpty(), it[CatalogField.TRACK_ALBUM_TITLE].orEmpty())
                 } else documents
                 provider to preferred.singleOrNull()
                 } catch (cancel: CancellationException) { throw cancel }

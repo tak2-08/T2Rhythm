@@ -8,7 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- 
+- Product direction notes for choosing and reviewing features ([docs/PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md)).
+
+### Fixed
+- Korean catalog matching (Bugs/Melon/Genie) now recognizes the same recording when only guest or producer credits differ, e.g. `Hype Boy (Feat. 지코)` and `Hype Boy`. Edition markers such as `Inst.`, `Live` or `Remix` still keep recordings apart.
+- Credited artist fields joined with `&`, `x`, `/`, `feat.` or brackets corroborate a track or album like comma lists already did. Artist profile pages keep strict identity, so a duet credit never takes one member's photo.
+- Album lookups accept store suffixes such as `- Single`, `- EP` or `(EP)`; search adds a credit-free query for unbracketed `feat.` titles; artwork similarity ignores guest credits.
 
 ## [5.5.499.1327] - 2026-10-24
 

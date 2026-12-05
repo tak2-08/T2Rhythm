@@ -20,4 +20,42 @@ class CatalogIdentityTest {
         assertNull(CatalogIdentity.select(listOf(first, first.copy(providerId = "2")), "밤편지", "아이유"))
         assertEquals(first, CatalogIdentity.select(listOf(first, first), "밤편지", "아이유"))
     }
+    @Test fun `guest and producer credits do not hide the same recording`() {
+        assertTrue(CatalogIdentity.titleMatches("Hype Boy (Feat. 지코)", "Hype Boy"))
+        assertTrue(CatalogIdentity.titleMatches("밤편지 [Prod. by 이종훈]", "밤편지"))
+        assertTrue(CatalogIdentity.titleMatches("Love wins all feat. 뷔", "Love wins all (Feat. 뷔)"))
+        assertTrue(CatalogIdentity.titleMatches("에잇（Prod.&Feat. SUGA of BTS）", "에잇 (Prod.&Feat. SUGA of BTS)"))
+        assertEquals("1", CatalogIdentity.select(listOf(hit("1", "Hype Boy", "NewJeans")), "Hype Boy (Feat. 지코)", "NewJeans")?.providerId)
+    }
+    @Test fun `edition markers remain different recordings after credit removal`() {
+        assertFalse(CatalogIdentity.titleMatches("밤편지 (Inst.)", "밤편지"))
+        assertFalse(CatalogIdentity.titleMatches("Hype Boy (Feat. 지코) (Live)", "Hype Boy"))
+        assertFalse(CatalogIdentity.titleMatches("Stay (With Me)", "Stay"))
+        assertFalse(CatalogIdentity.titleMatches("(Feat. 지코)", "Hype Boy"))
+        assertFalse(CatalogIdentity.titleMatches("Unknown", "Unknown"))
+    }
+    @Test fun `credited artist fields accept common joiners`() {
+        assertTrue(CatalogIdentity.artistMatches("아이유 & 박명수", "아이유, 박명수"))
+        assertTrue(CatalogIdentity.artistMatches("아이유 x 박명수", "박명수"))
+        assertTrue(CatalogIdentity.artistMatches("ZICO feat. 아이유", "아이유(IU)"))
+        assertTrue(CatalogIdentity.artistMatches("아이유/박명수", "IU, 아이유"))
+        assertTrue(CatalogIdentity.artistMatches("[아이유]", "아이유"))
+        assertFalse(CatalogIdentity.artistMatches("Max", "a"))
+        assertFalse(CatalogIdentity.artistMatches("아이유 & 박명수", "Unknown Artist"))
+        assertFalse(CatalogIdentity.artistMatches("아이유 & 박명수", "지코"))
+    }
+    @Test fun `artist entities keep their strict identity`() {
+        assertTrue(CatalogIdentity.artistNameMatches("IU", "아이유(IU)"))
+        assertFalse(CatalogIdentity.artistNameMatches("아이유 & 박명수", "박명수"))
+        val page = SearchHit(Provider.MELON, EntityKind.ARTIST, "9", "박명수", "https://www.melon.com/artist/detail.htm?artistId=9")
+        assertNull(CatalogIdentity.select(listOf(page), "아이유 & 박명수", null))
+    }
+    @Test fun `album titles tolerate store release suffixes only`() {
+        assertTrue(CatalogIdentity.albumTitleMatches("Love poem - EP", "Love poem"))
+        assertTrue(CatalogIdentity.albumTitleMatches("Drama (Single)", "Drama"))
+        assertFalse(CatalogIdentity.albumTitleMatches("Love poem - Live", "Love poem"))
+        assertFalse(CatalogIdentity.albumTitleMatches("- EP", "Love poem"))
+        val album = SearchHit(Provider.BUGS_MOBILE, EntityKind.ALBUM, "5", "Love poem", "https://music.bugs.co.kr/album/5", "아이유")
+        assertEquals("5", CatalogIdentity.select(listOf(album), "Love poem - EP", "IU, 아이유")?.providerId)
+    }
 }
