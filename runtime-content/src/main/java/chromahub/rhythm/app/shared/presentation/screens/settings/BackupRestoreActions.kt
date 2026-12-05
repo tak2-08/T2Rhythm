@@ -157,7 +157,12 @@ fun rememberBackupRestoreActions(beforeBackup: suspend () -> Unit = {}): BackupR
                     ))
                 },
                 confirmButton = {
-                    TextButton(onClick = { dialog = null; FullBackup.restart(context as? Activity, context) }) {
+                    TextButton(onClick = {
+                        dialog = null
+                        runCatching { FullBackup.confirmStaged(context) }
+                            .onSuccess { FullBackup.restart(context as? Activity, context) }
+                            .onFailure { dialog = BackupDialog.Message(context.getString(R.string.full_backup_invalid)) }
+                    }) {
                         Text(stringResource(R.string.full_backup_confirm))
                     }
                 },

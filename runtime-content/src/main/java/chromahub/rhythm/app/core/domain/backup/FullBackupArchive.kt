@@ -20,8 +20,9 @@ import java.util.zip.ZipOutputStream
  * trailing `manifest.json` that pins every entry's size and SHA-256. Device-bound state (installed
  * runtime modules, pending update downloads, folder permissions) and credentials, which live in
  * `no_backup` encrypted by a device key, are never written. Restoring is two-phased: [stage]
- * verifies the whole file into a private directory, and [applyPending] swaps it in at the next
- * process start, before preferences or databases are opened.
+ * verifies the whole file into a private directory, [confirmPending] records the user's consent,
+ * and [applyPending] swaps it in at the next process start, before preferences or databases are
+ * opened. A verified but unconfirmed backup is discarded instead.
  */
 object FullBackupArchive {
     const val FORMAT = "t2rhythm-full-backup"
@@ -30,6 +31,7 @@ object FullBackupArchive {
     const val MIME = "application/octet-stream"
     const val PENDING_DIRECTORY = "t2-restore-pending"
     private const val MANIFEST = "manifest.json"
+    private const val VERIFIED = "VERIFIED"
     private const val READY = "READY"
     private const val CLEARED = "CLEARED"
     private const val MAX_ENTRIES = 500_000
@@ -223,7 +225,7 @@ object FullBackupArchive {
             if (manifest.entries != seen) throw InvalidBackupException("Backup file is damaged")
             if (manifest.appVersionCode > currentVersionCode) throw NewerBackupException(manifest.appVersionName)
             File(pending, MANIFEST).writeText(manifestJson!!)
-            File(pending, READY).writeText(manifest.createdAt.toString())
+            File(pending, VERIFIED).writeText(manifest.createdAt.toString())
             return manifest
         } catch (error: Throwable) {
             pending.deleteRecursively()
@@ -234,6 +236,13 @@ object FullBackupArchive {
     class NewerBackupException(val versionName: String) : IOException("Backup was made by a newer app version ($versionName)")
 
     fun hasPending(dataDir: File): Boolean = File(File(dataDir, PENDING_DIRECTORY), READY).isFile
+
+    /** Marks a verified staged backup as confirmed by the user; only then does [applyPending] use it. */
+    fun confirmPending(dataDir: File) {
+        val pending = File(dataDir, PENDING_DIRECTORY)
+        check(File(pending, VERIFIED).isFile) { "No verified backup is waiting" }
+        File(pending, READY).writeText("1")
+    }
 
     fun cancelPending(dataDir: File) {
         File(dataDir, PENDING_DIRECTORY).deleteRecursively()

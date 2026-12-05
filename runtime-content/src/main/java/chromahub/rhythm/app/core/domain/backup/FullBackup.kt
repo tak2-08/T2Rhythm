@@ -65,6 +65,8 @@ object FullBackup {
 
     fun cancelStaged(context: Context) = FullBackupArchive.cancelPending(context.applicationContext.dataDir)
 
+    fun confirmStaged(context: Context) = FullBackupArchive.confirmPending(context.applicationContext.dataDir)
+
     /** Reads the first bytes of [source] to tell a full backup from a legacy JSON settings backup. */
     suspend fun isArchive(context: Context, source: Uri): Boolean = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(source)?.use { input ->
@@ -82,6 +84,10 @@ object FullBackup {
     fun applyPendingAtStartup(context: Context) {
         val dataDir = context.dataDir
         if (!File(dataDir, FullBackupArchive.PENDING_DIRECTORY).exists()) return
+        // Only the main process may swap data; helper processes start while the app is running.
+        val process = if (android.os.Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
+            else runCatching { File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrDefault("")
+        if (process != context.packageName) return
         try {
             val manifest = FullBackupArchive.applyPending(dataDir) ?: return
             File(context.noBackupFilesDir, RESTORED_MARKER).writeText(manifest.createdAt.toString())
@@ -167,10 +173,13 @@ object FullBackup {
     private fun checkpointDatabases(context: Context) {
         File(context.dataDir, "databases").listFiles()?.forEach { file ->
             if (!file.isFile || !FullBackupArchive.includes("databases/${file.name}") || file.name.endsWith("-wal")) return@forEach
+            // Only write-ahead-log databases need folding, and opening them in WAL mode keeps their
+            // journal mode unchanged. Other databases are copied as they are.
+            if ((File(file.path + "-wal").takeIf { it.isFile }?.length() ?: 0L) == 0L) return@forEach
             val header = runCatching { file.inputStream().use { input -> ByteArray(16).also { input.read(it) } } }.getOrNull() ?: return@forEach
             if (String(header, Charsets.US_ASCII) != "SQLite format 3\u0000") return@forEach
             runCatching {
-                SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+                SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { database ->
                     database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
                 }
             }.onFailure { Log.w(TAG, "Checkpoint skipped for ${file.name}", it) }

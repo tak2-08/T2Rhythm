@@ -65,9 +65,11 @@ class FullBackupArchiveTest {
         }
         val manifest = FullBackupArchive.stage(target, bytes.inputStream(), currentVersionCode = 10)
         assertEquals(1234L, manifest.createdAt)
-        assertTrue(FullBackupArchive.hasPending(target))
-        // Staging alone changes nothing.
+        // Staging alone changes nothing, and an unconfirmed backup is never applied.
+        assertFalse(FullBackupArchive.hasPending(target))
         assertEquals("<map/>", File(target, "shared_prefs/rhythm_preferences.xml").readText())
+        FullBackupArchive.confirmPending(target)
+        assertTrue(FullBackupArchive.hasPending(target))
 
         assertNotNull(FullBackupArchive.applyPending(target))
         assertFalse(FullBackupArchive.hasPending(target))
@@ -86,6 +88,7 @@ class FullBackupArchiveTest {
     @Test fun `an interrupted apply resumes without deleting already restored files`() {
         val target = temp.newFolder("target")
         FullBackupArchive.stage(target, archive(sampleData()).inputStream(), 10)
+        FullBackupArchive.confirmPending(target)
         val pending = File(target, FullBackupArchive.PENDING_DIRECTORY)
         // Simulate a crash after clearing and moving one file.
         File(pending, "CLEARED").writeText("1")
@@ -125,6 +128,14 @@ class FullBackupArchiveTest {
         assertThrows(FullBackupArchive.NewerBackupException::class.java) { FullBackupArchive.stage(target, good.inputStream(), 9) }
 
         assertFalse(FullBackupArchive.hasPending(target))
+        assertFalse(File(target, FullBackupArchive.PENDING_DIRECTORY).exists())
+        assertEquals("mine", File(target, "shared_prefs/rhythm_preferences.xml").readText())
+    }
+
+    @Test fun `a verified backup the user did not confirm is discarded at the next start`() {
+        val target = temp.newFolder("target").apply { put("shared_prefs/rhythm_preferences.xml", "mine") }
+        FullBackupArchive.stage(target, archive(sampleData()).inputStream(), 10)
+        assertNull(FullBackupArchive.applyPending(target))
         assertFalse(File(target, FullBackupArchive.PENDING_DIRECTORY).exists())
         assertEquals("mine", File(target, "shared_prefs/rhythm_preferences.xml").readText())
     }
