@@ -12,7 +12,7 @@ object CatalogQueries {
             } }
         }.replace(Regex("\\s+"), " ").trim()
     }
-    fun variants(value: String): List<String> = (listOf(value.trim(), withoutParentheses(value)) +
+    fun variants(value: String): List<String> = (listOf(value.trim(), withoutParentheses(value), CatalogIdentity.withoutCredits(value)) +
         Regex("[（(]([^()（）]+)[）)]").findAll(value).map { it.groupValues[1].trim() }.toList())
         .map { it.replace(Regex("\\s+"), " ").take(300) }.filter(String::isNotBlank)
         .distinctBy { it.lowercase(java.util.Locale.ROOT) }.take(4)

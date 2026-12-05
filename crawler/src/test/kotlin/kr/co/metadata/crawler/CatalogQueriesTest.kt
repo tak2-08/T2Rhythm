@@ -33,4 +33,8 @@ class CatalogQueriesTest {
         assertEquals("https://melon/image", result.imageUrl?.value)
         assertEquals(Provider.MELON, result.imageUrl?.provider)
     }
+    @Test fun unbracketedGuestCreditsGetACreditFreeQuery() {
+        val variants = CatalogQueries.variants("Love wins all feat. 뷔")
+        assertEquals(listOf("Love wins all feat. 뷔", "Love wins all"), variants)
+    }
 }

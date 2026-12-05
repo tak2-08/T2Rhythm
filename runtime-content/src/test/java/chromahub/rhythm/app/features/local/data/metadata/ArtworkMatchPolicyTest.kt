@@ -26,4 +26,9 @@ class ArtworkMatchPolicyTest {
             assertEquals(0.0, ArtworkMatchPolicy.score("Song", "Artist", "Song ($variant)", "Artist", youtube = true), 0.0)
         }
     }
+    @Test fun guestCreditsDoNotLowerOtherwiseExactArtworkMatches() {
+        assertEquals(1.0, ArtworkMatchPolicy.score("Hype Boy (Feat. 지코)", "NewJeans", "Hype Boy", "NewJeans"), 1e-8)
+        assertEquals(1.0, ArtworkMatchPolicy.score("Hype Boy", "NewJeans", "NewJeans 'Hype Boy (feat. 지코)' Official MV", "Label", youtube = true), 1e-8)
+        assertEquals(0.0, ArtworkMatchPolicy.score("Hype Boy (Feat. 지코)", "NewJeans", "Hype Boy (Live)", "NewJeans"), 0.0)
+    }
 }
