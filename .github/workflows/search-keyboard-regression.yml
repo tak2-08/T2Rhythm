@@ -60,7 +60,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_2
-          ram-size: ${{ matrix.api == '37.0' && '4096M' || '2048M' }}
+          # API 35 google_apis images were killed mid-test with 2 GB; give them the same memory as 37.
+          ram-size: ${{ matrix.api == '29' && '2048M' || '4096M' }}
           heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
