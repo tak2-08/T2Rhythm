@@ -47,4 +47,23 @@ class AdaptiveRecommendationTest {
         assertTrue(result.take(4).any { it.key.toInt() >= 7 })
         assertTrue(result.any { "exploration" in it.reasons })
     }
+    @Test fun `featured and duet credits count toward the same performer`() {
+        assertEquals(setOf("아이유", "박명수"), AdaptiveRecommendation.creditedArtists("아이유 & 박명수"))
+        assertEquals(setOf("zico", "아이유", "iu"), AdaptiveRecommendation.creditedArtists("ZICO feat. 아이유(IU)"))
+        assertEquals(emptySet<String>(), AdaptiveRecommendation.creditedArtists("Unknown Artist"))
+        val candidates = listOf(
+            RecommendationCandidate("1", "아이유", "Pop", 0),
+            RecommendationCandidate("2", "ZICO feat. 아이유", "Pop", 0),
+            RecommendationCandidate("3", "Other", "Pop", 0),
+        )
+        val scores = listOf(RecommendationScore("1", 1.0, emptyList()), RecommendationScore("2", .99, emptyList()),
+            RecommendationScore("3", .9, emptyList()))
+        assertEquals(listOf("1", "3", "2"), AdaptiveRecommendation.diversify(scores, candidates, 3, 0.0).map { it.key })
+    }
+    @Test fun `a dominant artist does not play back to back while alternatives are close`() {
+        val candidates = (0..5).map { RecommendationCandidate("$it", if (it < 4) "A" else "B$it", "Pop", 0) }
+        val scores = candidates.mapIndexed { n, c -> RecommendationScore(c.key, if (n < 4) 1.0 - n * .01 else .8, emptyList()) }
+        val artists = AdaptiveRecommendation.diversify(scores, candidates, 6, 0.0).map { r -> candidates.first { it.key == r.key }.artist }
+        assertTrue(artists.zipWithNext().count { (a, b) -> a == b } <= 1)
+    }
 }

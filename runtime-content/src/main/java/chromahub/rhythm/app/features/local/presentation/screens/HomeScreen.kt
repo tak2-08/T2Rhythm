@@ -2240,6 +2240,53 @@ private fun ModernListeningStatsSection(
     }
 }
 
+/** Unknown codes from newer rule files are hidden instead of being shown as a wrong reason. */
+internal fun recommendationReasonText(code: String): Int? = when (code) {
+    "joint_context" -> R.string.discovery_reason_joint
+    "weather" -> R.string.discovery_reason_weather
+    "place" -> R.string.context_reason_place
+    "output" -> R.string.context_reason_output
+    "weekday" -> R.string.context_reason_weekday
+    "learned" -> R.string.context_reason_learned
+    "exploration" -> R.string.context_reason_exploration
+    "time" -> R.string.personal_reason_time
+    "transition" -> R.string.personal_reason_transition
+    "routine" -> R.string.personal_reason_routine
+    "artist" -> R.string.personal_reason_artist
+    "genre" -> R.string.personal_reason_genre
+    "audio" -> R.string.personal_reason_audio
+    "favorite" -> R.string.personal_reason_favorite
+    "rediscovery" -> R.string.personal_reason_rediscovery
+    "unplayed" -> R.string.personal_reason_unplayed
+    else -> null
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RecommendationReasonChips(labels: List<String>) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        labels.forEach { label ->
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ModernRecommendedSection(
     recommendedSongs: List<Song>,
@@ -2269,10 +2316,11 @@ private fun ModernRecommendedSection(
         )
 
         if (personalized) recommendedSongs.firstOrNull()?.let { song ->
-            val reasons = chromahub.rhythm.app.features.local.data.experience.PersonalTasteRepository.reasons(song.uri.toString()).map { reason ->
-                context.getString(when (reason) { "joint_context" -> R.string.discovery_reason_joint; "weather" -> R.string.discovery_reason_weather; "place" -> R.string.context_reason_place; "output" -> R.string.context_reason_output; "weekday" -> R.string.context_reason_weekday; "learned" -> R.string.context_reason_learned; "exploration" -> R.string.context_reason_exploration; "time" -> R.string.personal_reason_time; "transition" -> R.string.personal_reason_transition; "routine" -> R.string.personal_reason_routine; "artist" -> R.string.personal_reason_artist; "genre" -> R.string.personal_reason_genre; "audio" -> R.string.personal_reason_audio; "favorite" -> R.string.personal_reason_favorite; "rediscovery" -> R.string.personal_reason_rediscovery; else -> R.string.personal_reason_unplayed })
+            val reasons = remember(song.uri, recommendedSongs) {
+                chromahub.rhythm.app.features.local.data.experience.PersonalTasteRepository.reasons(song.uri.toString())
+                    .mapNotNull(::recommendationReasonText).distinct().take(3)
             }
-            if (reasons.isNotEmpty()) Text(reasons.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (reasons.isNotEmpty()) RecommendationReasonChips(reasons.map(context::getString))
         }
         Spacer(modifier = Modifier.height(20.dp))
 
