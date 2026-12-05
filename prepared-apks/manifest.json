@@ -1,19 +1,19 @@
 {
-  "source_revision": "d54b56c0cfac66f3d15dc1e4afabec18540c9595",
+  "source_revision": "c2400c7fa94bc863a5dc18c3588a7ee5c1e6f512",
   "certificate_sha256": "618c9cc9d41b26b97de8d347777f777b314d9423d82bc80a91457e85eb2cf29c",
   "assets": [
     {
       "name": "SHA256SUMS",
       "size": 958,
-      "sha256": "7d7d301e3bdecdd12cfaadbea9536d7f978797ef41b24a4b5f931ec1d181bf7c",
+      "sha256": "ae498a57402a73511169494babc95a9dd4b7eb310980e4fd4174fc52c5d9c2e1",
       "parts": [
         "asset00-000.part"
       ]
     },
     {
       "name": "T2Rhythm-5.5.499.1332.apk",
-      "size": 102357995,
-      "sha256": "7d3be096ea3a125c01b7b9e9d7bc34e98a842d742a9cc1e82d8f1c520cd646ec",
+      "size": 102403951,
+      "sha256": "b9ee9f77d9b15d733b5288b7a985a33097e867b1c947de07e98ddbd22a96ae91",
       "parts": [
         "asset01-000.part",
         "asset01-001.part",
@@ -23,7 +23,7 @@
     {
       "name": "T2Rhythm-5.5.499.1332.apk.sha256",
       "size": 92,
-      "sha256": "b97125a00bbb6cd69d01736e1b986d8c801244592dc0bc5fd327a175f536c388",
+      "sha256": "bb5454dfa18ac7b6efdc43b6ddf49b8d9f0be91e1bb0ea5aeed1b2e80abe6517",
       "parts": [
         "asset02-000.part"
       ]
@@ -38,8 +38,8 @@
     },
     {
       "name": "T2Rhythm-feature-554991332-70db611076a98553eac04ad9cacd676a73eb343aec62495bc3f4e8e6a5ab2f93.t2module",
-      "size": 26377951,
-      "sha256": "5f9cd4299aa807bead083eab2822c399f2db4555a716d6f8f9d9d984a8a483d6",
+      "size": 26419758,
+      "sha256": "fd07a8890737b958262591d0534a70a91896948522a67cde62b8271d02499052",
       "parts": [
         "asset04-000.part"
       ]
@@ -47,7 +47,7 @@
     {
       "name": "T2Rhythm-feature-554991332-70db611076a98553eac04ad9cacd676a73eb343aec62495bc3f4e8e6a5ab2f93.t2module.sha256",
       "size": 167,
-      "sha256": "1938056766feb59ae813e769b19b5932fcb7c08ca9c0f162e0af9695a9f53df2",
+      "sha256": "f5e3225a3969f5e01349e8eb59dc81e1e5e7ac1ad210d7e6d4dccf838245fd05",
       "parts": [
         "asset05-000.part"
       ]
