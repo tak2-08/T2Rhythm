@@ -97,6 +97,7 @@ Android 8.0(API 26) 이상이 필요합니다. [릴리스](https://github.com/ta
 
 - [개인 음악 보관함·기록 형식·분석 안내](docs/PERSONAL_MUSIC_ARCHIVE.md)
 - [음악 정보 수집과 자동 저장 안내](docs/MUSIC_METADATA_CRAWLER.md)
+- [T2Rhythm이 지향하는 것](docs/PRODUCT_DIRECTION.md)
 
 ## 기반 프로젝트와 라이선스
 

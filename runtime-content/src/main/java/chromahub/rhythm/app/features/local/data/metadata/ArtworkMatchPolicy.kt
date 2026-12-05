@@ -37,7 +37,9 @@ internal object ArtworkMatchPolicy {
         val artistName = if (youtube) candidateArtist.replace(Regex("(?i)\\s*(?:-\\s*topic|vevo|official(?: channel)?)$"), "").trim() else candidateArtist
         val artistScore = if (CatalogIdentity.artistMatches(artist, artistName) || creditedArtist?.let { CatalogIdentity.artistMatches(artist, it) } == true) 1.0
             else similarity(normalized(artist), normalized(artistName))
-        return minOf(similarity(normalized(title), normalized(cleaned)), artistScore)
+        val titleScore = maxOf(similarity(normalized(title), normalized(cleaned)),
+            similarity(normalized(CatalogIdentity.withoutCredits(title)), normalized(CatalogIdentity.withoutCredits(cleaned))))
+        return minOf(titleScore, artistScore)
     }
     fun accepts(title: String, artist: String, candidateTitle: String, candidateArtist: String, threshold: Int,
         durationMs: Long = 0, candidateDurationMs: Long? = null, tolerance: Double = 3.0, youtube: Boolean = false): Boolean =
