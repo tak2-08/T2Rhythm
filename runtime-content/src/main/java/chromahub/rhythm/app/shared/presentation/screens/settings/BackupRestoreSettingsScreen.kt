@@ -194,266 +194,65 @@ fun BackupInfoItem(
 fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val appSettings = AppSettings.getInstance(context)
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val musicViewModel: MusicViewModel = viewModel()
 
-    // Collect states
     val autoBackupEnabled by appSettings.autoBackupEnabled.collectAsState()
     val lastBackupTimestamp by appSettings.lastBackupTimestamp.collectAsState()
-    val backupLocation by appSettings.backupLocation.collectAsState()
     val isLibraryRefreshing by musicViewModel.isLibraryRefreshing.collectAsState()
-    val restoreResult by musicViewModel.restoreResult.collectAsState()
+    val archive = remember { chromahub.rhythm.app.features.local.data.metadata.PersonalArchive(context) }
+    var backupFolder by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(archive) { backupFolder = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { archive.tree } }
 
-    // Local states
-    var isCreatingBackup by remember { mutableStateOf(false) }
-    var isPreparingRestore by remember { mutableStateOf(false) }
-    var isRestoringFromFile by remember { mutableStateOf(false) }
-    var isRestoringFromClipboard by remember { mutableStateOf(false) }
-    var showBackupSelectionSheet by remember { mutableStateOf(false) }
-    var showRestoreSelectionSheet by remember { mutableStateOf(false) }
-    var pendingRestorePayload by remember { mutableStateOf<String?>(null) }
-    var pendingBackupSections by remember { mutableStateOf(AppSettings.BackupRestoreSections()) }
-    var backupSections by remember { mutableStateOf(AppSettings.BackupRestoreSections()) }
-    var restoreSections by remember { mutableStateOf(AppSettings.BackupRestoreSections()) }
-    var resultSheetState by remember { mutableStateOf<BackupRestoreResultState?>(null) }
-
-    val isBusy = isCreatingBackup || isPreparingRestore || isRestoringFromFile || isRestoringFromClipboard
-
-    fun selectedSectionsSummary(sections: AppSettings.BackupRestoreSections): String {
-        val lines = mutableListOf<String>()
-        if (sections.includeGeneralSettings) lines += "• General app settings"
-        if (sections.includeLibraryData) lines += "• Playlists, favorites, and folder lists"
-        if (sections.includeStatsAndRhythmGuard) lines += "• Listening stats and Rhythm Guard data"
-        return lines.joinToString("\n")
-    }
-
-    fun showError(message: String) {
-        resultSheetState = BackupRestoreResultState(
-            title = context.getString(R.string.ui_error),
-            message = message,
-            isError = true,
-            requiresRestart = false
-        )
-    }
-
-    LaunchedEffect(restoreResult) {
-        when (val result = restoreResult) {
-            is MusicViewModel.RestoreResult.Queued -> {
-                isPreparingRestore = false
-                Toast.makeText(context, context.getString(R.string.backup_restore_queued_message), Toast.LENGTH_LONG).show()
-                musicViewModel.clearRestoreResult()
-            }
-            is MusicViewModel.RestoreResult.Success -> {
-                isPreparingRestore = false
-                resultSheetState = BackupRestoreResultState(
-                    title = if (result.wasQueued) context.getString(R.string.backup_restore_queued_completed_title) else context.getString(R.string.settings_restore_completed),
-                    message = if (result.wasQueued) {
-                        context.getString(R.string.backup_restore_queued_completed_message)
-                    } else {
-                        context.getString(R.string.backup_restore_completed_message, selectedSectionsSummary(restoreSections))
-                    },
-                    isError = false,
-                    requiresRestart = true
-                )
-                musicViewModel.clearRestoreResult()
-            }
-            is MusicViewModel.RestoreResult.Failure -> {
-                isPreparingRestore = false
-                showError(result.errorMessage)
-                musicViewModel.clearRestoreResult()
-            }
-            else -> {}
+    val actions = rememberBackupRestoreActions(beforeBackup = { musicViewModel.ensurePlaylistsSaved().join() })
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            archive.selectTree(tree)
+            backupFolder = tree.toString()
         }
-    }
-
-    // File picker launcher for backup export
-    val backupLocationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri ->
-                if (isLibraryRefreshing) {
-                    Toast.makeText(context, context.getString(R.string.backup_restore_blocked_message), Toast.LENGTH_LONG).show()
-                    isCreatingBackup = false
-                    return@let
-                }
-                scope.launch {
-                    try {
-                        isCreatingBackup = true
-                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-
-                        musicViewModel.ensurePlaylistsSaved().join()
-                        val backupJson = appSettings.createBackup(pendingBackupSections)
-
-                        val outputStream = context.contentResolver.openOutputStream(uri)
-                            ?: throw IllegalStateException("Unable to open backup destination")
-                        outputStream.use { stream ->
-                            stream.write(backupJson.toByteArray())
-                            stream.flush()
-                        }
-
-                        appSettings.setLastBackupTimestamp(System.currentTimeMillis())
-                        appSettings.setBackupLocation(uri.toString())
-
-                        resultSheetState = BackupRestoreResultState(
-                            title = context.getString(R.string.settings_backup_created),
-                            message = context.getString(R.string.backup_completed_message, selectedSectionsSummary(pendingBackupSections)),
-                            isError = false,
-                            requiresRestart = false
-                        )
-
-                        // Also copy to clipboard
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText(context.getString(R.string.backup_clip_label), backupJson)
-                        clipboard.setPrimaryClip(clip)
-                    } catch (e: Exception) {
-                        showError(context.getString(R.string.backup_failed_to_create, e.message))
-                    } finally {
-                        isCreatingBackup = false
-                    }
-                }
-            } ?: run {
-                isCreatingBackup = false
-            }
-        } else {
-            isCreatingBackup = false
-        }
-    }
-
-    // File picker launcher for restore
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri ->
-                scope.launch {
-                    try {
-                        isRestoringFromFile = true
-                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-
-                        val inputStream = context.contentResolver.openInputStream(uri)
-                        val backupJson = inputStream?.bufferedReader()?.use { it.readText() }
-
-                        if (!backupJson.isNullOrEmpty()) {
-                            pendingRestorePayload = backupJson
-                            restoreSections = AppSettings.BackupRestoreSections()
-                            showRestoreSelectionSheet = true
-                        } else {
-                            showError(context.getString(R.string.backup_unable_to_read))
-                        }
-                    } catch (e: Exception) {
-                        showError(context.getString(R.string.backup_failed_to_restore_file, e.message))
-                    } finally {
-                        isRestoringFromFile = false
-                    }
-                }
-            } ?: run {
-                isRestoringFromFile = false
-            }
-        } else {
-            isRestoringFromFile = false
-        }
-    }
-
-    // Restore from clipboard logic
-    fun restoreFromClipboard() {
-        scope.launch {
-            try {
-                isRestoringFromClipboard = true
-                HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = clipboard.primaryClip
-                if (clip != null && clip.itemCount > 0) {
-                    val backupJson = clip.getItemAt(0).coerceToText(context)?.toString()
-                    if (!backupJson.isNullOrBlank()) {
-                        pendingRestorePayload = backupJson
-                        restoreSections = AppSettings.BackupRestoreSections()
-                        showRestoreSelectionSheet = true
-                    } else {
-                        showError(context.getString(R.string.backup_clipboard_no_text))
-                    }
-                } else {
-                    showError(context.getString(R.string.backup_clipboard_no_data))
-                }
-            } catch (e: Exception) {
-                showError(context.getString(R.string.backup_restore_failed, e.message))
-            } finally {
-                isRestoringFromClipboard = false
-            }
-        }
-    }
-
-    fun applyRestoreWithSections(backupJson: String, sections: AppSettings.BackupRestoreSections) {
-        isPreparingRestore = true
-        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-        musicViewModel.restoreFromBackup(backupJson, sections)
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "backup_animations")
     val rotationAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(animation = tween(2500, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "rotation"
     )
 
-    // Determine status components dynamically
     val hasBackup = lastBackupTimestamp > 0
     val statusIcon = when {
-        isBusy -> MaterialSymbolIcon("autorenew", filled = true)
+        actions.busy -> MaterialSymbolIcon("autorenew", filled = true)
         hasBackup -> RhythmIcons.CheckCircle
         else -> RhythmIcons.Warning
     }
-
     val statusColor = when {
-        isBusy -> MaterialTheme.colorScheme.secondary
+        actions.busy -> MaterialTheme.colorScheme.secondary
         hasBackup -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.error
     }
-
     val statusTitle = when {
-        isCreatingBackup -> "Creating Backup..."
-        isPreparingRestore || isRestoringFromFile || isRestoringFromClipboard -> "Restoring Data..."
-        hasBackup -> "Data Backed Up"
-        else -> "No Backups Found"
+        actions.busy -> actions.progress ?: stringResource(R.string.full_backup_reading)
+        hasBackup -> stringResource(R.string.full_backup_last,
+            SimpleDateFormat.getDateTimeInstance(SimpleDateFormat.MEDIUM, SimpleDateFormat.SHORT).format(Date(lastBackupTimestamp)))
+        else -> stringResource(R.string.full_backup_never)
     }
-
-    val statusDescription = when {
-        isBusy -> "Please wait while your data is being processed safely."
-        hasBackup -> {
-            val sdf = SimpleDateFormat("MMMM dd, yyyy • hh:mm a", Locale.getDefault())
-            "Last backup: ${sdf.format(Date(lastBackupTimestamp))}"
-        }
-        else -> "Protect your library, settings, and stats from accidental loss."
-    }
+    val folderLabel = backupFolder?.let { Uri.decode(it).substringAfterLast(':').ifBlank { null } }
+        ?: stringResource(R.string.full_backup_folder_default)
 
     val headerBlendHeight = 24.dp
     val headerBlendBaseColor = MaterialTheme.colorScheme.surface
 
     Scaffold(
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Transparent)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().background(Color.Transparent)) {
                 androidx.compose.material3.TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(
-                            onClick = onBackClick,
-                            modifier = Modifier.padding(start = 12.dp)
-                        ) {
+                        IconButton(onClick = onBackClick, modifier = Modifier.padding(start = 12.dp)) {
                             Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -471,28 +270,21 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                     )
                 )
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(headerBlendHeight)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    headerBlendBaseColor,
-                                    headerBlendBaseColor.copy(alpha = 0.72f),
-                                    headerBlendBaseColor.copy(alpha = 0.32f),
-                                    Color.Transparent
-                                )
+                    modifier = Modifier.fillMaxWidth().height(headerBlendHeight).background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                headerBlendBaseColor,
+                                headerBlendBaseColor.copy(alpha = 0.72f),
+                                headerBlendBaseColor.copy(alpha = 0.32f),
+                                Color.Transparent
                             )
                         )
+                    )
                 )
             }
         }
     ) { paddingValues ->
-        val lazyListState = rememberSaveable(
-            saver = LazyListStateSaver
-        ) {
-            androidx.compose.foundation.lazy.LazyListState()
-        }
+        val lazyListState = rememberSaveable(saver = LazyListStateSaver) { androidx.compose.foundation.lazy.LazyListState() }
 
         LazyColumn(
             state = lazyListState,
@@ -505,105 +297,37 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
             contentPadding = PaddingValues(bottom = 24.dp + LocalMiniPlayerPadding.current.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            
-            item { chromahub.rhythm.app.features.local.presentation.metadata.PersonalArchivePanel() }
             item {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessLow
-                            )
-                        )
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier.fillMaxWidth().animateContentSize().padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
+                    Icon(
+                        imageVector = statusIcon,
+                        contentDescription = null,
+                        tint = statusColor,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 0.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = statusIcon,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier
-                                .size(72.dp)
-                                .then(
-                                    if (isBusy) {
-                                        Modifier.graphicsLayer(rotationZ = rotationAngle)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                        )
-                    }
-
+                            .size(64.dp)
+                            .then(if (actions.busy) Modifier.graphicsLayer(rotationZ = rotationAngle) else Modifier)
+                    )
                     Text(
                         text = statusTitle,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = statusColor,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
+                        color = statusColor
                     )
-
-                    if (isBusy) {
+                    if (actions.busy) {
                         LinearWavyProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .height(8.dp),
+                            modifier = Modifier.fillMaxWidth().height(8.dp),
                             color = MaterialTheme.colorScheme.secondary,
                             trackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
                         )
                     }
-
                     Text(
-                        text = statusDescription,
+                        text = stringResource(R.string.full_backup_summary),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    if (hasBackup && backupLocation != null && !isBusy) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f),
-                            modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = backupLocation!!.substringAfterLast("/"),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
@@ -613,27 +337,36 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                     items = listOf(
                         SettingItem(
                             MaterialSymbolIcon("save"),
-                            context.getString(R.string.settings_create_backup),
-                            context.getString(R.string.settings_create_backup_desc),
+                            context.getString(R.string.full_backup_create),
+                            context.getString(R.string.full_backup_create_desc),
+                            enabled = !actions.busy,
                             onClick = {
                                 if (isLibraryRefreshing) {
                                     Toast.makeText(context, context.getString(R.string.backup_restore_blocked_message), Toast.LENGTH_LONG).show()
-                                } else if (!isBusy) {
+                                } else {
                                     HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                    backupSections = AppSettings.BackupRestoreSections()
-                                    showBackupSelectionSheet = true
+                                    actions.createBackup()
                                 }
                             }
                         ),
                         SettingItem(
                             MaterialSymbolIcon("autorenew"),
-                            context.getString(R.string.settings_auto_backup),
-                            context.getString(R.string.settings_auto_backup_desc),
+                            context.getString(R.string.full_backup_auto),
+                            context.getString(R.string.full_backup_auto_desc),
                             toggleState = autoBackupEnabled,
                             onToggleChange = {
                                 HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
                                 appSettings.setAutoBackupEnabled(it)
-                                if (it) appSettings.triggerImmediateBackup()
+                            }
+                        ),
+                        SettingItem(
+                            RhythmIcons.Folder,
+                            context.getString(R.string.full_backup_folder),
+                            folderLabel,
+                            onClick = {
+                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                folderPicker.launch(backupFolder?.let(Uri::parse)
+                                    ?: Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FRhythmBackups"))
                             }
                         )
                     )
@@ -642,174 +375,38 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
                     title = context.getString(R.string.settings_restore_action_short),
                     items = listOf(
                         SettingItem(
-                            RhythmIcons.ContentCopy,
-                            context.getString(R.string.settings_restore_clipboard),
-                            context.getString(R.string.settings_restore_clipboard_desc),
+                            RhythmIcons.FolderOpen,
+                            context.getString(R.string.full_backup_restore),
+                            context.getString(R.string.full_backup_restore_desc),
+                            enabled = !actions.busy,
                             onClick = {
-                                if (!isBusy) {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                    restoreFromClipboard()
-                                }
+                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                actions.restoreFile()
                             }
                         ),
                         SettingItem(
-                            RhythmIcons.FolderOpen,
-                            context.getString(R.string.settings_restore_file),
-                            context.getString(R.string.settings_restore_file_desc),
+                            MaterialSymbolIcon("drive_folder_upload"),
+                            context.getString(R.string.full_backup_restore_folder),
+                            context.getString(R.string.full_backup_restore_folder_desc),
+                            enabled = !actions.busy,
                             onClick = {
-                                if (!isBusy) {
-                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                    isRestoringFromFile = true
-                                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                        addCategory(Intent.CATEGORY_OPENABLE)
-                                        type = "application/json"
-                                    }
-                                    filePickerLauncher.launch(intent)
-                                }
+                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                actions.restoreFolder()
                             }
                         )
                     )
                 )
             )
 
-            items(settingGroups, key = { "setting_${it.title}_${settingGroups.indexOf(it)}" }) { group ->
-                Spacer(modifier = Modifier.height(8.dp))
-
-                val materialItems = group.items.map { item ->
-                    toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptics)
-                }
-
+            items(settingGroups, key = { "setting_${it.title}" }) { group ->
                 Material3SettingsGroup(
                     title = group.title,
-                    items = materialItems,
+                    items = group.items.map { item -> toMaterial3SettingsItem(context = context, item = item, hapticFeedback = haptics) },
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             }
 
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = MaterialSymbolIcon("lightbulb", filled = true),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = context.getString(R.string.backup_whats_included_placeholder),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        BackupInfoItem(
-                            icon = MaterialSymbolIcon("save", filled = true),
-                            text = context.getString(R.string.backup_all_settings_placeholder)
-                        )
-                        BackupInfoItem(
-                            icon = MaterialSymbolIcon("restore_from_trash", filled = true),
-                            text = context.getString(R.string.backup_restore_tap_placeholder)
-                        )
-                        BackupInfoItem(
-                            icon = RhythmIcons.Security,
-                            text = context.getString(R.string.backup_local_storage_placeholder)
-                        )
-                    }
-                }
-            }
-
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
-    }
-
-    if (showBackupSelectionSheet) {
-        BackupRestoreSectionPickerBottomSheet(
-            title = stringResource(R.string.backuprestoresettingsscreen_choose_backup_sections),
-            subtitle = stringResource(R.string.backuprestoresettingsscreen_select_what_to_include),
-            confirmLabel = context.getString(R.string.settings_backup_action_short),
-            confirmIcon = MaterialSymbolIcon("backup"),
-            sections = backupSections,
-            isProcessing = isCreatingBackup,
-            onSectionsChange = { backupSections = it },
-            onDismiss = { showBackupSelectionSheet = false },
-            onConfirm = { selectedSections ->
-                if (!selectedSections.hasAtLeastOneSectionSelected) {
-                    showError(context.getString(R.string.backup_select_section_create))
-                    return@BackupRestoreSectionPickerBottomSheet
-                }
-
-                pendingBackupSections = selectedSections
-                showBackupSelectionSheet = false
-
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/json"
-                    putExtra(
-                        Intent.EXTRA_TITLE,
-                        "rhythm_backup_${SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(Date())}.json"
-                    )
-                }
-                backupLocationLauncher.launch(intent)
-            }
-        )
-    }
-
-    if (showRestoreSelectionSheet && pendingRestorePayload != null) {
-        BackupRestoreSectionPickerBottomSheet(
-            title = stringResource(R.string.backuprestoresettingsscreen_choose_restore_sections),
-            subtitle = stringResource(R.string.backuprestoresettingsscreen_select_which_sections_from),
-            confirmLabel = context.getString(R.string.settings_restore_action_short),
-            confirmIcon = MaterialSymbolIcon("system_update_alt"),
-            sections = restoreSections,
-            isProcessing = isPreparingRestore,
-            onSectionsChange = { restoreSections = it },
-            onDismiss = {
-                showRestoreSelectionSheet = false
-                pendingRestorePayload = null
-            },
-            onConfirm = { selectedSections ->
-                if (!selectedSections.hasAtLeastOneSectionSelected) {
-                    showError(context.getString(R.string.backup_select_section_restore))
-                    return@BackupRestoreSectionPickerBottomSheet
-                }
-
-                val backupJson = pendingRestorePayload ?: return@BackupRestoreSectionPickerBottomSheet
-                showRestoreSelectionSheet = false
-                pendingRestorePayload = null
-                applyRestoreWithSections(backupJson, selectedSections)
-            }
-        )
-    }
-
-    resultSheetState?.let { state ->
-        BackupRestoreResultBottomSheet(
-            state = state,
-            onDismiss = { resultSheetState = null },
-            onPrimaryAction = {
-                resultSheetState = null
-                if (state.requiresRestart) {
-                    val packageManager = context.packageManager
-                    val intent = packageManager.getLaunchIntentForPackage(context.packageName)
-                    val componentName = intent?.component
-                    val mainIntent = Intent.makeRestartActivityTask(componentName)
-                    context.startActivity(mainIntent)
-                    (context as? Activity)?.finish()
-                    Runtime.getRuntime().exit(0)
-                }
-            }
-        )
     }
 }

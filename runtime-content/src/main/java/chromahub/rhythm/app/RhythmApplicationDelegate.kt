@@ -54,6 +54,8 @@ class RhythmApplicationDelegate(private val host: Application) : android.content
     @Volatile private var allocatedImageLoader: ImageLoader? = null
     
     override fun onCreate(parent: Runnable) {
+        // A verified backup chosen before the last restart replaces app data before anything opens it.
+        chromahub.rhythm.app.core.domain.backup.FullBackup.applyPendingAtStartup(host)
         parent.run()
         chromahub.rhythm.app.util.ArtworkInvalidation.initialize(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {

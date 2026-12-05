@@ -8,17 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- One-file full backup (`.t2backup`): settings, playlists, favorites, listening history and stats, lyrics, artwork, the personal music archive and their databases, with every entry pinned by SHA-256. Restores are verified completely before anything changes and are swapped in at the next start, before preferences or databases open. Device-bound state (installed runtime modules, pending updates, folder permissions) and credentials are never included.
+- "Restore from a backup" on the first-run welcome screen. After a restore only the music access permission is requested; the setup tour is skipped. Legacy JSON backups and backup folders from older versions restore from the same place.
 - Product direction notes for choosing and reviewing features ([docs/PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md)).
 
+### Changed
+- Settings → Backup & restore is one page: back up now, automatic backup, backup folder, restore from file, restore from folder. The section pickers and clipboard restore are gone. Automatic backups write the same full backup file to the backup folder and keep the newest two.
+- Home recommendation reasons are shown as up to three chips instead of a single line, and reason codes the app does not know are hidden instead of being shown as "not played yet".
+
 ### Fixed
+- Folder restore from older versions now also applies the newest settings backup saved in the folder, so playlists, favorites and settings come back with the music archive.
 - Korean catalog matching (Bugs/Melon/Genie) now recognizes the same recording when only guest or producer credits differ, e.g. `Hype Boy (Feat. 지코)` and `Hype Boy`. Edition markers such as `Inst.`, `Live` or `Remix` still keep recordings apart.
 - Credited artist fields joined with `&`, `x`, `/`, `feat.` or brackets corroborate a track or album like comma lists already did. Artist profile pages keep strict identity, so a duet credit never takes one member's photo.
 - Album lookups accept store suffixes such as `- Single`, `- EP` or `(EP)`; search adds a credit-free query for unbracketed `feat.` titles; artwork similarity ignores guest credits.
 - Personal mixes count every credited performer (`A & B`, `feat.`) toward repetition and avoid placing the same performer back to back while a close alternative exists.
 - Optional AI requests pick their local candidate window with Korean particles removed (`아이유랑` → `아이유`), ignore request words such as `노래`·`추천해줘`, and keep one-syllable Korean words such as `봄`.
-
-### Changed
-- Home recommendation reasons are shown as up to three chips instead of a single line, and reason codes the app does not know are hidden instead of being shown as "not played yet".
 
 ## [5.5.499.1327] - 2026-10-24
 
