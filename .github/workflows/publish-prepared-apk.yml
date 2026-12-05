@@ -1,5 +1,8 @@
 name: Publish prepared APK assets
 
+# Run from the artifact branch ("Use workflow from" = artifacts/release-XXXX). The release is
+# created from prepared-apks/ after every reconstructed file, the pinned APK certificate and the
+# pinned module key have been verified. Release signing keys never enter this workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -10,10 +13,7 @@ on:
         description: Verified application source commit
         required: true
       tag:
-        description: Existing draft release tag
-        required: true
-      release_id:
-        description: Existing draft release ID
+        description: Release tag to create, e.g. v5.5.499.1332
         required: true
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
         with:
           ref: ${{ inputs.artifact_branch }}
           persist-credentials: false
-      - name: Reconstruct and verify prepared APKs
+      - name: Reconstruct and verify prepared assets
         env:
           EXPECTED_REVISION: ${{ inputs.source_revision }}
         run: |
@@ -40,16 +40,15 @@ jobs:
           root = Path('prepared-apks').resolve()
           manifest = json.loads((root / 'manifest.json').read_text())
           assert manifest['source_revision'] == os.environ['EXPECTED_REVISION']
+          assert manifest['certificate_sha256'] == Path('runtime-contract/base-cert-sha256.txt').read_text().strip()
           output = Path('release-assets')
           output.mkdir()
-          checksums = []
           for asset in manifest['assets']:
               name = asset['name']
-              assert Path(name).name == name and name.endswith('.apk')
-              destination = output / name
+              assert Path(name).name == name and not name.startswith('.')
               digest = hashlib.sha256()
               size = 0
-              with destination.open('wb') as target:
+              with (output / name).open('wb') as target:
                   for relative in asset['parts']:
                       part = (root / relative).resolve()
                       assert part.is_relative_to(root) and part.suffix == '.part'
@@ -57,24 +56,26 @@ jobs:
                       target.write(data)
                       digest.update(data)
                       size += len(data)
-              assert size == asset['size'] and digest.hexdigest() == asset['sha256']
-              checksums.append(f'{digest.hexdigest()}  {name}')
-          (output / 'SHA256SUMS').write_text('\n'.join(checksums) + '\n')
+              assert size == asset['size'] and digest.hexdigest() == asset['sha256'], name
+          assert (output / 'module-public.der').read_bytes() == Path('runtime-contract/module-public.der').read_bytes()
           PY
+          cd release-assets && sha256sum --check SHA256SUMS
+      - name: Verify APK signer
+        run: |
           signer=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$signer"
-          for apk in release-assets/*.apk; do "$signer" verify "$apk"; done
-      - name: Upload assets and publish release
+          expected=$(cat runtime-contract/base-cert-sha256.txt)
+          for apk in release-assets/*.apk; do
+            "$signer" verify --print-certs "$apk" | tee /tmp/signer.txt
+            grep -q "certificate SHA-256 digest: $expected" /tmp/signer.txt
+          done
+      - name: Create release and upload assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: ${{ inputs.release_id }}
           RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_REVISION: ${{ inputs.source_revision }}
         run: |
-          python3 - <<'PY'
-          import os
-          assert os.environ['RELEASE_ID'].isdigit()
-          PY
-          actual_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .tag_name)
-          test "$actual_tag" = "$RELEASE_TAG"
-          gh release upload "$RELEASE_TAG" release-assets/*.apk release-assets/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false --jq .html_url
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]]
+          gh release create "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_REVISION" --title "T2Rhythm ${RELEASE_TAG#v}" \
+            --notes-file prepared-apks/release-notes.md --latest

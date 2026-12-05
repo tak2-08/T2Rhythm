@@ -1,0 +1,80 @@
+{
+  "source_revision": "d54b56c0cfac66f3d15dc1e4afabec18540c9595",
+  "certificate_sha256": "618c9cc9d41b26b97de8d347777f777b314d9423d82bc80a91457e85eb2cf29c",
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 958,
+      "sha256": "7d7d301e3bdecdd12cfaadbea9536d7f978797ef41b24a4b5f931ec1d181bf7c",
+      "parts": [
+        "asset00-000.part"
+      ]
+    },
+    {
+      "name": "T2Rhythm-5.5.499.1332.apk",
+      "size": 102357995,
+      "sha256": "7d3be096ea3a125c01b7b9e9d7bc34e98a842d742a9cc1e82d8f1c520cd646ec",
+      "parts": [
+        "asset01-000.part",
+        "asset01-001.part",
+        "asset01-002.part"
+      ]
+    },
+    {
+      "name": "T2Rhythm-5.5.499.1332.apk.sha256",
+      "size": 92,
+      "sha256": "b97125a00bbb6cd69d01736e1b986d8c801244592dc0bc5fd327a175f536c388",
+      "parts": [
+        "asset02-000.part"
+      ]
+    },
+    {
+      "name": "T2Rhythm-feature-554991332-70db611076a98553eac04ad9cacd676a73eb343aec62495bc3f4e8e6a5ab2f93.contract.json",
+      "size": 35607,
+      "sha256": "8e5a5a9e70ed31c6ce015f0e544d5ec74c4b55d7062278dc217ae98ccb56ca5b",
+      "parts": [
+        "asset03-000.part"
+      ]
+    },
+    {
+      "name": "T2Rhythm-feature-554991332-70db611076a98553eac04ad9cacd676a73eb343aec62495bc3f4e8e6a5ab2f93.t2module",
+      "size": 26377951,
+      "sha256": "5f9cd4299aa807bead083eab2822c399f2db4555a716d6f8f9d9d984a8a483d6",
+      "parts": [
+        "asset04-000.part"
+      ]
+    },
+    {
+      "name": "T2Rhythm-feature-554991332-70db611076a98553eac04ad9cacd676a73eb343aec62495bc3f4e8e6a5ab2f93.t2module.sha256",
+      "size": 167,
+      "sha256": "1938056766feb59ae813e769b19b5932fcb7c08ca9c0f162e0af9695a9f53df2",
+      "parts": [
+        "asset05-000.part"
+      ]
+    },
+    {
+      "name": "apk-certificate.txt",
+      "size": 155,
+      "sha256": "6341183335c6e81045a470d6b43252d150454db2f5ed1c35c1bd0054170d6299",
+      "parts": [
+        "asset06-000.part"
+      ]
+    },
+    {
+      "name": "module-public.der",
+      "size": 422,
+      "sha256": "3beabd34c58c0c5c0d307def8e8f26305506e9975106ee0bbaf0a727a48d9848",
+      "parts": [
+        "asset07-000.part"
+      ]
+    },
+    {
+      "name": "module-public.pem",
+      "size": 625,
+      "sha256": "ac8e8aaeee4b770d6b27b74f7109c0b26ec6db965ecfa24d9b8c532bc176c867",
+      "parts": [
+        "asset08-000.part"
+      ]
+    }
+  ]
+}
